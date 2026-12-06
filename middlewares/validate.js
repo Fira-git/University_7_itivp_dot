@@ -1,5 +1,7 @@
 const Joi = require('joi');
 
+const STATUS_VALUES = ['Выдано', 'Отправлено на оценку', 'На доработке', 'Оценено'];
+
 const registerSchema = Joi.object({
   email: Joi.string().email().required().messages({
     'string.email': 'Введите корректный email',
@@ -14,32 +16,30 @@ const registerSchema = Joi.object({
       'string.min': 'Пароль должен быть не короче 8 символов',
       'any.required': 'Пароль обязателен'
     }),
-  role: Joi.string().valid('user', 'moderator', 'admin').optional()
+  role: Joi.string().valid('user', 'moderator').optional(),
+  group: Joi.string().max(50).allow('', null).optional(),
+  inviteCode: Joi.string().max(100).allow('', null).optional()
 });
 
-// Валидация создания задания
+// Валидация создания задания (поддержка как одиночного studentId, так и массового studentIds + deadline)
 const assignmentCreateSchema = Joi.object({
   title: Joi.string().min(3).max(150).required().messages({
     'string.min': 'Название задания должно быть не короче 3 символов',
     'any.required': 'Название задания обязательно'
   }),
-  description: Joi.string().min(5).required().messages({
-    'string.min': 'Описание должно быть не короче 5 символов',
-    'any.required': 'Описание обязательно'
-  }),
-  studentId: Joi.number().integer().required().messages({
-    'any.required': 'Идентификатор студента обязателен'
-  }),
-  status: Joi.string().valid('Выдано', 'Отправлено на оценку', 'Оценено').optional(),
+  description: Joi.string().allow('', null).optional(),
+  studentId: Joi.number().integer().optional(),
+  studentIds: Joi.alternatives().try(Joi.string(), Joi.array()).optional(),
+  deadline: Joi.string().allow('', null).optional(),
+  status: Joi.string().valid(...STATUS_VALUES).optional(),
   grade: Joi.number().integer().min(0).max(100).optional()
 });
 
-// Валидация обновления задания
+// Валидация проверки задания (без возможности менять title и description)
 const assignmentUpdateSchema = Joi.object({
-  title: Joi.string().min(3).max(150).optional(),
-  description: Joi.string().min(5).optional(),
-  status: Joi.string().valid('Выдано', 'Отправлено на оценку', 'Оценено').optional(),
-  grade: Joi.number().integer().min(0).max(100).optional()
+  status: Joi.string().valid(...STATUS_VALUES).optional(),
+  grade: Joi.number().integer().min(0).max(100).allow(null, '').optional(),
+  feedback: Joi.string().allow('', null).optional()
 });
 
 const validateRegister = (req, res, next) => {
@@ -66,8 +66,8 @@ const validateAssignmentUpdate = (req, res, next) => {
   next();
 };
 
-module.exports = { 
-  validateRegister, 
-  validateAssignmentCreate, 
-  validateAssignmentUpdate 
+module.exports = {
+  validateRegister,
+  validateAssignmentCreate,
+  validateAssignmentUpdate
 };

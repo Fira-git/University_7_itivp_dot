@@ -16,17 +16,31 @@ const Assignment = sequelize.define('Assignment', {
     allowNull: true
   },
   status: {
-    type: DataTypes.ENUM('Выдано', 'Отправлено на оценку', 'Оценено'),
+    type: DataTypes.ENUM('Выдано', 'Отправлено на оценку', 'На доработке', 'Оценено'),
     defaultValue: 'Выдано'
   },
- grade: {
-  type: DataTypes.INTEGER,
-  allowNull: true,
-  validate: {
-    min: 0,
-    max: 100
-  }
-},
+  grade: {
+    type: DataTypes.INTEGER,
+    allowNull: true,
+    validate: {
+      min: 0,
+      max: 100
+    }
+  },
+  // Срок сдачи задания
+  deadline: {
+    type: DataTypes.DATE,
+    allowNull: true
+  },
+  // Время последней отправки решения и флаг опоздания
+  submittedAt: {
+    type: DataTypes.DATE,
+    allowNull: true
+  },
+  isLate: {
+    type: DataTypes.BOOLEAN,
+    defaultValue: false
+  },
   // Файлы материалов от преподавателя (условия, методички)
   materials: {
     type: DataTypes.JSONB,

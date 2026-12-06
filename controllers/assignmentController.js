@@ -2,16 +2,13 @@ const { Op } = require('sequelize');
 const Assignment = require('../models/Assignment');
 const User = require('../models/User');
 
-// Безопасное декодирование имен файлов (Latin-1 / UTF-8)
 const decodeFileName = (name) => {
   if (!name || typeof name !== 'string') return name;
 
-  // Если в строке уже содержатся корректные символы Unicode (> 255), не трогаем её
   for (let i = 0; i < name.length; i++) {
     if (name.charCodeAt(i) > 255) return name;
   }
 
-  // Если есть байты 0x80 - 0xFF (UTF-8, считанный busboy/multer как Latin-1)
   const hasLatin1Mojibake = [...name].some((c) => {
     const code = c.charCodeAt(0);
     return code >= 0x80 && code <= 0xff;
@@ -28,16 +25,15 @@ const decodeFileName = (name) => {
   return name;
 };
 
-// Хелпер для очистки массивов прикрепленных файлов
 const normalizeFileList = (files) => {
   if (!files || !Array.isArray(files)) return [];
   return files.map((file) => ({
     name: decodeFileName(file.name),
-    url: file.url
+    url: file.url,
+    ...(file.uploadedAt ? { uploadedAt: file.uploadedAt } : {})
   }));
 };
 
-// Приведение полей задания к нормализованному виду
 const formatAssignment = (assignmentInstance) => {
   const plain = assignmentInstance.toJSON ? assignmentInstance.toJSON() : assignmentInstance;
   return {
@@ -47,12 +43,13 @@ const formatAssignment = (assignmentInstance) => {
   };
 };
 
-// 1. Получение списка студентов для формы выдачи заданий
+// 1. Получение списка студентов (включая группу)
 exports.getStudents = async (req, res) => {
   try {
     const students = await User.findAll({
       where: { role: 'user' },
-      attributes: ['id', 'email']
+      attributes: ['id', 'email', 'group'],
+      order: [['group', 'ASC'], ['email', 'ASC']]
     });
     return res.status(200).json(students);
   } catch (error) {
@@ -61,13 +58,12 @@ exports.getStudents = async (req, res) => {
   }
 };
 
-// 2. Получение списка заданий (с фильтрацией и разграничением прав)
+// 2. Получение списка заданий
 exports.getAssignments = async (req, res) => {
   try {
     const { status, search, studentId } = req.query;
     const whereClause = {};
 
-    // Студент видит только свои задания
     if (req.user.role === 'user') {
       whereClause.studentId = req.user.id;
     } else if (studentId) {
@@ -116,10 +112,10 @@ exports.getAssignmentById = async (req, res) => {
   }
 };
 
-// 4. Создание заданий (массовая раздача и материалы от преподавателя)
+// 4. Создание заданий (с дедлайном и массовой раздачей)
 exports.createAssignment = async (req, res) => {
   try {
-    const { title, description } = req.body;
+    const { title, description, deadline } = req.body;
     let { studentIds, studentId } = req.body;
 
     let targetStudents = [];
@@ -141,7 +137,11 @@ exports.createAssignment = async (req, res) => {
       return res.status(400).json({ error: 'Укажите хотя бы одного студента (studentIds)' });
     }
 
-    // Декодируем кириллические имена файлов при загрузке
+    const parsedDeadline = deadline ? new Date(deadline) : null;
+    if (parsedDeadline && isNaN(parsedDeadline.getTime())) {
+      return res.status(400).json({ error: 'Некорректный формат даты дедлайна' });
+    }
+
     const materials = req.files
       ? req.files.map((file) => ({
           name: decodeFileName(file.originalname),
@@ -155,6 +155,9 @@ exports.createAssignment = async (req, res) => {
         title,
         description,
         status: 'Выдано',
+        deadline: parsedDeadline,
+        submittedAt: null,
+        isLate: false,
         materials,
         submissions: [],
         feedback: null,
@@ -174,7 +177,7 @@ exports.createAssignment = async (req, res) => {
   }
 };
 
-// 5. Сдача задания студентом
+// 5. Сдача (и пересдача после доработки) задания студентом
 exports.submitSolution = async (req, res) => {
   try {
     const { id } = req.params;
@@ -188,19 +191,30 @@ exports.submitSolution = async (req, res) => {
       return res.status(403).json({ error: 'Вы не можете отправлять решение за другого студента' });
     }
 
+    if (assignment.status === 'Оценено') {
+      return res.status(400).json({ error: 'Задание уже оценено и закрыто для изменений' });
+    }
+
     if (!req.files || req.files.length === 0) {
       return res.status(400).json({ error: 'Прикрепите хотя бы один файл решения' });
     }
 
+    const now = new Date();
     const newSubmissions = req.files.map((file) => ({
       name: decodeFileName(file.originalname),
-      url: `/uploads/${file.filename}`
+      url: `/uploads/${file.filename}`,
+      uploadedAt: now.toISOString()
     }));
 
     const currentSubmissions = Array.isArray(assignment.submissions) ? assignment.submissions : [];
     assignment.submissions = [...currentSubmissions, ...newSubmissions];
-    
-    // Переводим в статус «Отправлено на оценку» при отправке решения
+    assignment.submittedAt = now;
+
+    // Фиксируем опоздание, если дедлайн задан и превышен
+    if (assignment.deadline && now > new Date(assignment.deadline)) {
+      assignment.isLate = true;
+    }
+
     assignment.status = 'Отправлено на оценку';
 
     await assignment.save();
@@ -211,30 +225,37 @@ exports.submitSolution = async (req, res) => {
   }
 };
 
-// 6. Оценивание и комментарий преподавателя
+// 6. Оценивание или возврат на доработку (без права менять условия задним числом)
 exports.updateAssignment = async (req, res) => {
   try {
     const { id } = req.params;
-    const { grade, feedback, status, title, description } = req.body;
+    const { grade, feedback, status } = req.body;
 
     const assignment = await Assignment.findByPk(id);
     if (!assignment) {
       return res.status(404).json({ error: 'Задание не найдено' });
     }
 
-    // Если преподаватель выставил балл — статус автоматически становится «Оценено»
+    if (feedback !== undefined) {
+      assignment.feedback = feedback;
+    }
+
+    // Сценарий 1: возврат работы на доработку
+    if (status === 'На доработке') {
+      assignment.status = 'На доработке';
+      assignment.grade = null;
+      await assignment.save();
+      return res.status(200).json(formatAssignment(assignment));
+    }
+
+    // Сценарий 2: выставление итоговой оценки
     if (grade !== undefined && grade !== null && grade !== '') {
       const numGrade = Number(grade);
       assignment.grade = Math.min(100, Math.max(0, numGrade));
       assignment.status = 'Оценено';
-    } else if (grade === null || grade === '') {
-      assignment.grade = null;
+    } else if (status !== undefined) {
+      assignment.status = status;
     }
-
-    if (feedback !== undefined) assignment.feedback = feedback;
-    if (status !== undefined) assignment.status = status; // ручное переопределение при необходимости
-    if (title !== undefined) assignment.title = title;
-    if (description !== undefined) assignment.description = description;
 
     await assignment.save();
     return res.status(200).json(formatAssignment(assignment));
@@ -244,7 +265,7 @@ exports.updateAssignment = async (req, res) => {
   }
 };
 
-// 7. Удаление задания (администратор)
+// 7. Удаление задания (только администратор)
 exports.deleteAssignment = async (req, res) => {
   try {
     const { id } = req.params;
