@@ -1,9 +1,12 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, lazy, Suspense } from 'react';
+import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
 import Navbar from './components/Navbar';
-import Auth from './components/Auth';
-import TeacherDashboard from './components/TeacherDashboard';
-import StudentDashboard from './components/StudentDashboard';
 import api from './api';
+
+// Ленивая загрузка страниц (Code Splitting)
+const Auth = lazy(() => import('./components/Auth'));
+const TeacherDashboard = lazy(() => import('./components/TeacherDashboard'));
+const StudentDashboard = lazy(() => import('./components/StudentDashboard'));
 
 export default function App() {
   const [user, setUser] = useState(null);
@@ -16,7 +19,6 @@ export default function App() {
 
       if (savedToken && savedUser) {
         try {
-          // Проверяем токен на реальном бэкенде
           const res = await api.get('/auth/me');
           setUser(res.data);
           localStorage.setItem('user', JSON.stringify(res.data));
@@ -51,19 +53,41 @@ export default function App() {
     );
   }
 
-  return (
-    <div className="min-h-screen bg-slate-50 flex flex-col font-sans">
-      <Navbar user={user} onLogout={handleLogout} />
+  const isTeacher = user && (user.role === 'moderator' || user.role === 'admin');
 
-      <main className="flex-1">
-        {!user ? (
-          <Auth onLoginSuccess={handleLoginSuccess} />
-        ) : user.role === 'moderator' || user.role === 'admin' ? (
-          <TeacherDashboard />
-        ) : (
-          <StudentDashboard />
-        )}
-      </main>
-    </div>
+  return (
+    <BrowserRouter>
+      <div className="min-h-screen bg-slate-50 flex flex-col font-sans">
+        <Navbar user={user} onLogout={handleLogout} />
+
+        <main className="flex-1">
+          <Suspense
+            fallback={
+              <div className="py-20 text-center text-slate-400 text-sm">
+                Загрузка модуля...
+              </div>
+            }
+          >
+            {!user ? (
+              <Routes>
+                <Route path="*" element={<Auth onLoginSuccess={handleLoginSuccess} />} />
+              </Routes>
+            ) : (
+              <Routes>
+                <Route
+                  path="/"
+                  element={isTeacher ? <TeacherDashboard /> : <StudentDashboard />}
+                />
+                <Route
+                  path="/assignments/:id"
+                  element={isTeacher ? <TeacherDashboard /> : <StudentDashboard />}
+                />
+                <Route path="*" element={<Navigate to="/" replace />} />
+              </Routes>
+            )}
+          </Suspense>
+        </main>
+      </div>
+    </BrowserRouter>
   );
 }

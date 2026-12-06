@@ -1,16 +1,17 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo, lazy, Suspense } from 'react';
+import { useParams, useNavigate } from 'react-router-dom';
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
-import { 
-  Plus, 
-  FileText, 
-  UploadCloud, 
-  CheckCircle2, 
-  Clock, 
-  Paperclip, 
-  Users, 
-  Search, 
-  Filter, 
+import {
+  Plus,
+  FileText,
+  UploadCloud,
+  CheckCircle2,
+  Clock,
+  Paperclip,
+  Users,
+  Search,
+  Filter,
   X,
   Award,
   ArrowRight,
@@ -19,15 +20,20 @@ import {
   EyeOff
 } from 'lucide-react';
 import api from '../api';
-import AssignmentDetail from './AssignmentDetail';
+
+const AssignmentDetail = lazy(() => import('./AssignmentDetail'));
 
 export default function TeacherDashboard() {
+  const { id } = useParams();
+  const navigate = useNavigate();
+
   const [assignments, setAssignments] = useState([]);
   const [students, setStudents] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState(null);
   const [filterStatus, setFilterStatus] = useState('ALL');
   const [searchQuery, setSearchQuery] = useState('');
-  const [activeAssignment, setActiveAssignment] = useState(null);
+  const [debouncedSearch, setDebouncedSearch] = useState('');
 
   const [showCreateModal, setShowCreateModal] = useState(false);
   const [previewMarkdown, setPreviewMarkdown] = useState(false);
@@ -37,22 +43,27 @@ export default function TeacherDashboard() {
   const [attachedFiles, setAttachedFiles] = useState([]);
   const [createSubmitting, setCreateSubmitting] = useState(false);
 
+  // Оптимизация: Debounce для поиска (350 мс)
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      setDebouncedSearch(searchQuery);
+    }, 350);
+    return () => clearTimeout(timer);
+  }, [searchQuery]);
+
   const fetchData = async () => {
     try {
       setLoading(true);
+      setError(null);
       const [assignmentsRes, studentsRes] = await Promise.all([
         api.get('/assignments'),
         api.get('/assignments/students')
       ]);
       setAssignments(assignmentsRes.data);
       setStudents(studentsRes.data);
-
-      if (activeAssignment) {
-        const updated = assignmentsRes.data.find(a => a.id === activeAssignment.id);
-        if (updated) setActiveAssignment(updated);
-      }
     } catch (err) {
       console.error(err);
+      setError('Не удалось загрузить данные. Проверьте подключение к серверу.');
     } finally {
       setLoading(false);
     }
@@ -62,20 +73,66 @@ export default function TeacherDashboard() {
     fetchData();
   }, []);
 
-  if (activeAssignment) {
+  // Активное задание определяется по :id из URL
+  const activeAssignment = useMemo(() => {
+    if (!id) return null;
+    return assignments.find((a) => String(a.id) === String(id)) || null;
+  }, [id, assignments]);
+
+  // Оптимизация: мемоизация отфильтрованного списка
+  const filteredAssignments = useMemo(() => {
+    return assignments.filter((item) => {
+      const matchesStatus = filterStatus === 'ALL' || item.status === filterStatus;
+      const matchesSearch = item.title.toLowerCase().includes(debouncedSearch.toLowerCase());
+      return matchesStatus && matchesSearch;
+    });
+  }, [assignments, filterStatus, debouncedSearch]);
+
+  // Если открыт маршрут /assignments/:id
+  if (id) {
+    if (loading) {
+      return (
+        <div className="py-20 text-center text-slate-400 text-sm">
+          Загрузка задания...
+        </div>
+      );
+    }
+
+    if (!activeAssignment) {
+      return (
+        <div className="max-w-xl mx-auto py-20 px-4 text-center">
+          <p className="text-slate-600 font-medium mb-4">Задание не найдено</p>
+          <button
+            onClick={() => navigate('/')}
+            className="px-4 py-2 rounded-xl bg-emerald-600 text-white text-xs font-semibold hover:bg-emerald-700"
+          >
+            Вернуться к списку
+          </button>
+        </div>
+      );
+    }
+
     return (
-      <AssignmentDetail
-        assignment={activeAssignment}
-        userRole="moderator"
-        onBack={() => setActiveAssignment(null)}
-        onRefresh={fetchData}
-      />
+      <Suspense
+        fallback={
+          <div className="py-20 text-center text-slate-400 text-sm">
+            Загрузка карточки задания...
+          </div>
+        }
+      >
+        <AssignmentDetail
+          assignment={activeAssignment}
+          userRole="moderator"
+          onBack={() => navigate('/')}
+          onRefresh={fetchData}
+        />
+      </Suspense>
     );
   }
 
-  const toggleStudentSelection = (id) => {
-    setSelectedStudentIds(prev => 
-      prev.includes(id) ? prev.filter(sId => sId !== id) : [...prev, id]
+  const toggleStudentSelection = (studentId) => {
+    setSelectedStudentIds((prev) =>
+      prev.includes(studentId) ? prev.filter((sId) => sId !== studentId) : [...prev, studentId]
     );
   };
 
@@ -83,7 +140,7 @@ export default function TeacherDashboard() {
     if (selectedStudentIds.length === students.length) {
       setSelectedStudentIds([]);
     } else {
-      setSelectedStudentIds(students.map(s => s.id));
+      setSelectedStudentIds(students.map((s) => s.id));
     }
   };
 
@@ -120,12 +177,6 @@ export default function TeacherDashboard() {
       setCreateSubmitting(false);
     }
   };
-
-  const filteredAssignments = assignments.filter(item => {
-    const matchesStatus = filterStatus === 'ALL' || item.status === filterStatus;
-    const matchesSearch = item.title.toLowerCase().includes(searchQuery.toLowerCase());
-    return matchesStatus && matchesSearch;
-  });
 
   const renderStatusBadge = (status) => {
     if (status === 'Оценено') {
@@ -205,6 +256,16 @@ export default function TeacherDashboard() {
       {/* Список заданий */}
       {loading ? (
         <div className="py-20 text-center text-slate-400 text-sm">Загрузка списка заданий...</div>
+      ) : error ? (
+        <div className="py-12 px-6 text-center bg-red-50 border border-red-200 rounded-2xl text-red-700 text-sm">
+          <p className="font-semibold mb-3">{error}</p>
+          <button
+            onClick={fetchData}
+            className="px-4 py-1.5 rounded-lg bg-red-600 text-white text-xs font-semibold hover:bg-red-700"
+          >
+            Повторить попытку
+          </button>
+        </div>
       ) : filteredAssignments.length === 0 ? (
         <div className="py-20 text-center bg-white border border-dashed border-slate-200 rounded-2xl">
           <FileText className="w-10 h-10 text-slate-300 mx-auto mb-2" />
@@ -213,13 +274,13 @@ export default function TeacherDashboard() {
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
           {filteredAssignments.map((assignment) => {
-            const student = students.find(s => s.id === assignment.studentId);
+            const student = students.find((s) => s.id === assignment.studentId);
             const hasGrade = assignment.grade !== null && assignment.grade !== undefined;
 
             return (
-              <div 
-                key={assignment.id} 
-                onClick={() => setActiveAssignment(assignment)}
+              <div
+                key={assignment.id}
+                onClick={() => navigate(`/assignments/${assignment.id}`)}
                 className="bg-white border border-slate-200 rounded-2xl p-5 shadow-sm hover:shadow-md hover:border-emerald-400 cursor-pointer transition-all flex flex-col justify-between group"
               >
                 <div>
@@ -242,13 +303,17 @@ export default function TeacherDashboard() {
 
                   <div className="p-2.5 rounded-xl bg-slate-50 border border-slate-100 text-xs text-slate-600 mb-2 flex items-center gap-2">
                     <Users className="w-4 h-4 text-slate-400 shrink-0" />
-                    <span className="truncate">Студент: <b>{student?.email || `ID ${assignment.studentId}`}</b></span>
+                    <span className="truncate">
+                      Студент: <b>{student?.email || `ID ${assignment.studentId}`}</b>
+                    </span>
                   </div>
 
                   {assignment.materials && assignment.materials.length > 0 && (
                     <div className="text-xs text-slate-500 mb-2 flex items-center gap-1.5">
                       <Paperclip className="w-3.5 h-3.5 text-emerald-600" />
-                      <span>Материалов: <b>{assignment.materials.length}</b></span>
+                      <span>
+                        Материалов: <b>{assignment.materials.length}</b>
+                      </span>
                     </div>
                   )}
                 </div>
@@ -346,9 +411,9 @@ export default function TeacherDashboard() {
                 </div>
 
                 <div className="border border-slate-200 rounded-xl p-2.5 max-h-36 overflow-y-auto space-y-1 bg-slate-50/50">
-                  {students.map(student => (
-                    <label 
-                      key={student.id} 
+                  {students.map((student) => (
+                    <label
+                      key={student.id}
                       className="flex items-center gap-2 p-1.5 rounded-lg hover:bg-white text-xs cursor-pointer select-none"
                     >
                       <input
@@ -384,7 +449,7 @@ export default function TeacherDashboard() {
                 </div>
                 {attachedFiles.length > 0 && (
                   <div className="mt-2 text-xs text-slate-600">
-                    Выбрано: <b>{attachedFiles.length}</b> ({attachedFiles.map(f => f.name).join(', ')})
+                    Выбрано: <b>{attachedFiles.length}</b> ({attachedFiles.map((f) => f.name).join(', ')})
                   </div>
                 )}
               </div>

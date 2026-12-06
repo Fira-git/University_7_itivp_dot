@@ -14,6 +14,7 @@ const authRoutes = require('./routes/authRoutes');
 const assignmentRoutes = require('./routes/assignmentRoutes');
 
 const app = express();
+app.set('trust proxy', 1);
 const PORT = process.env.PORT || 3000;
 
 // 1. Инициализация Sentry (при наличии DSN ключа)
@@ -27,7 +28,7 @@ if (process.env.SENTRY_DSN) {
 
 // 2. CORS для взаимодействия с React/Vite
 app.use(cors({
-  origin: process.env.CLIENT_URL || '*',
+  origin: process.env.CLIENT_URL || true,
   credentials: true
 }));
 
@@ -55,6 +56,7 @@ app.use('/uploads', express.static(path.join(__dirname, 'uploads')));
 let totalRequestsCount = 0;
 app.use((req, res, next) => {
   totalRequestsCount++;
+  logger.info(`${req.method} ${req.originalUrl}`);
   next();
 });
 
@@ -143,6 +145,7 @@ const startServer = async () => {
     
     app.listen(PORT, () => {
       console.log(`Сервер запущен на http://localhost:${PORT}`);
+      logger.info(`Сервер Campus Emerald запущен на порту ${PORT}`);
     });
   } catch (error) {
     console.error('Не удалось запустить сервер:', error);
