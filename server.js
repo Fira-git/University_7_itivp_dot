@@ -109,6 +109,11 @@ app.get('/test-error', (req, res) => {
 app.use('/auth', authRoutes);
 app.use('/assignments', assignmentRoutes);
 
+
+app.get('/test-error', (req, res, next) => {
+  next(new Error('Test Sentry error'));
+});
+
 // Централизованная обработка ошибок с логированием и отправкой в Sentry
 app.use((err, req, res, next) => {
   if (process.env.SENTRY_DSN) {
