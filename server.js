@@ -130,11 +130,12 @@ app.use((err, req, res, next) => {
 const startServer = async () => {
   try {
     await connectDB();
-
+// dasd
     // Принудительно регистрируем новые статусы в ENUM базы данных PostgreSQL
     try {
       await sequelize.query('ALTER TYPE "enum_Assignments_status" ADD VALUE IF NOT EXISTS \'Отправлено на оценку\';');
       await sequelize.query('ALTER TYPE "enum_Assignments_status" ADD VALUE IF NOT EXISTS \'Оценено\';');
+      await sequelize.query('ALTER TYPE "enum_Assignments_status" ADD VALUE IF NOT EXISTS \'На доработке\';');
       console.log('Статусы ENUM в базе данных успешно обновлены.');
     } catch (enumErr) {
       // Игнорируем, если значения уже присутствуют
