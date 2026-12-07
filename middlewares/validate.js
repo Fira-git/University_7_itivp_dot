@@ -21,7 +21,6 @@ const registerSchema = Joi.object({
   inviteCode: Joi.string().max(100).allow('', null).optional()
 });
 
-// Валидация создания задания (поддержка как одиночного studentId, так и массового studentIds + deadline)
 const assignmentCreateSchema = Joi.object({
   title: Joi.string().min(3).max(150).required().messages({
     'string.min': 'Название задания должно быть не короче 3 символов',
@@ -30,36 +29,46 @@ const assignmentCreateSchema = Joi.object({
   description: Joi.string().allow('', null).optional(),
   studentId: Joi.number().integer().optional(),
   studentIds: Joi.alternatives().try(Joi.string(), Joi.array()).optional(),
+  courseId: Joi.number().integer().allow('', null).optional(),
   deadline: Joi.string().allow('', null).optional(),
   status: Joi.string().valid(...STATUS_VALUES).optional(),
   grade: Joi.number().integer().min(0).max(100).optional()
 });
 
-// Валидация проверки задания (без возможности менять title и description)
 const assignmentUpdateSchema = Joi.object({
   status: Joi.string().valid(...STATUS_VALUES).optional(),
   grade: Joi.number().integer().min(0).max(100).allow(null, '').optional(),
   feedback: Joi.string().allow('', null).optional()
 });
 
-const validateRegister = (req, res, next) => {
-  const { error } = registerSchema.validate(req.body);
-  if (error) {
-    return res.status(400).json({ error: error.details[0].message });
-  }
-  next();
-};
+const courseSchema = Joi.object({
+  name: Joi.string().min(2).max(150).required().messages({
+    'string.min': 'Название дисциплины должно содержать минимум 2 символа',
+    'any.required': 'Название дисциплины обязательно'
+  }),
+  code: Joi.string().max(30).allow('', null).optional(),
+  description: Joi.string().max(1000).allow('', null).optional()
+});
 
-const validateAssignmentCreate = (req, res, next) => {
-  const { error } = assignmentCreateSchema.validate(req.body);
-  if (error) {
-    return res.status(400).json({ error: error.details[0].message });
-  }
-  next();
-};
+const commentCreateSchema = Joi.object({
+  assignmentId: Joi.number().integer().required().messages({
+    'any.required': 'Укажите идентификатор задания'
+  }),
+  content: Joi.string().trim().min(1).max(2000).required().messages({
+    'string.empty': 'Текст комментария не может быть пустым',
+    'any.required': 'Текст комментария обязателен'
+  })
+});
 
-const validateAssignmentUpdate = (req, res, next) => {
-  const { error } = assignmentUpdateSchema.validate(req.body);
+const commentUpdateSchema = Joi.object({
+  content: Joi.string().trim().min(1).max(2000).required().messages({
+    'string.empty': 'Текст комментария не может быть пустым',
+    'any.required': 'Текст комментария обязателен'
+  })
+});
+
+const makeValidator = (schema) => (req, res, next) => {
+  const { error } = schema.validate(req.body);
   if (error) {
     return res.status(400).json({ error: error.details[0].message });
   }
@@ -67,7 +76,10 @@ const validateAssignmentUpdate = (req, res, next) => {
 };
 
 module.exports = {
-  validateRegister,
-  validateAssignmentCreate,
-  validateAssignmentUpdate
+  validateRegister: makeValidator(registerSchema),
+  validateAssignmentCreate: makeValidator(assignmentCreateSchema),
+  validateAssignmentUpdate: makeValidator(assignmentUpdateSchema),
+  validateCourse: makeValidator(courseSchema),
+  validateCommentCreate: makeValidator(commentCreateSchema),
+  validateCommentUpdate: makeValidator(commentUpdateSchema)
 };

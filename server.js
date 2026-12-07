@@ -12,6 +12,8 @@ require('./models');
 
 const authRoutes = require('./routes/authRoutes');
 const assignmentRoutes = require('./routes/assignmentRoutes');
+const courseRoutes = require('./routes/courseRoutes');
+const commentRoutes = require('./routes/commentRoutes');
 
 const app = express();
 app.set('trust proxy', 1);
@@ -108,11 +110,8 @@ app.get('/test-error', (req, res) => {
 // --- Основные маршруты приложения ---
 app.use('/auth', authRoutes);
 app.use('/assignments', assignmentRoutes);
-
-
-app.get('/test-error', (req, res, next) => {
-  next(new Error('Test Sentry error'));
-});
+app.use('/courses', courseRoutes);
+app.use('/comments', commentRoutes);
 
 // Централизованная обработка ошибок с логированием и отправкой в Sentry
 app.use((err, req, res, next) => {
@@ -130,7 +129,7 @@ app.use((err, req, res, next) => {
   });
 });
 
-// Запуск сервера и синхронизация структуры таблиц
+
 // Запуск сервера и синхронизация структуры таблиц
 const startServer = async () => {
   try {

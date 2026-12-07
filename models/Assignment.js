@@ -63,6 +63,10 @@ const Assignment = sequelize.define('Assignment', {
   teacherId: {
     type: DataTypes.INTEGER,
     allowNull: true
+  },
+  courseId: {
+    type: DataTypes.INTEGER,
+    allowNull: true
   }
 }, {
   tableName: 'Assignments',

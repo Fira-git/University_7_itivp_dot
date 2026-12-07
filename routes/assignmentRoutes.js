@@ -34,7 +34,7 @@ router.post(
 // Оценивание, добавление комментария или редактирование (преподаватель/админ)
 router.put('/:id', roleGuard(['moderator', 'admin']), assignmentController.updateAssignment);
 
-// Удаление задания (только администратор)
-router.delete('/:id', roleGuard(['admin']), assignmentController.deleteAssignment);
+// Удаление задания (преподаватель/администратор)
+router.delete('/:id', roleGuard(['moderator', 'admin']), assignmentController.deleteAssignment);
 
 module.exports = router;

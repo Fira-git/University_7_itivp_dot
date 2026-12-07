@@ -13,6 +13,7 @@ import {
   Search,
   Filter,
   X,
+  BookOpen,
   Award,
   ArrowRight,
   Send,
@@ -28,6 +29,7 @@ import {
 import api from '../api';
 
 const AssignmentDetail = lazy(() => import('./AssignmentDetail'));
+const CourseManagerModal = lazy(() => import('./CourseManagerModal'));
 
 export default function TeacherDashboard() {
   const { id } = useParams();
@@ -35,20 +37,24 @@ export default function TeacherDashboard() {
 
   const [assignments, setAssignments] = useState([]);
   const [students, setStudents] = useState([]);
+  const [courses, setCourses] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
 
   const [filterStatus, setFilterStatus] = useState('ALL');
   const [filterGroup, setFilterGroup] = useState('ALL');
+  const [filterCourse, setFilterCourse] = useState('ALL');
   const [sortBy, setSortBy] = useState('newest');
   const [searchQuery, setSearchQuery] = useState('');
   const [debouncedSearch, setDebouncedSearch] = useState('');
 
+  const [showCourseModal, setShowCourseModal] = useState(false);
   const [showCreateModal, setShowCreateModal] = useState(false);
   const [previewMarkdown, setPreviewMarkdown] = useState(false);
   const [newTitle, setNewTitle] = useState('');
   const [newDescription, setNewDescription] = useState('');
   const [newDeadline, setNewDeadline] = useState('');
+  const [newCourseId, setNewCourseId] = useState('');
   const [selectedStudentIds, setSelectedStudentIds] = useState([]);
   const [attachedFiles, setAttachedFiles] = useState([]);
   const [createSubmitting, setCreateSubmitting] = useState(false);
@@ -65,12 +71,14 @@ export default function TeacherDashboard() {
     try {
       setLoading(true);
       setError(null);
-      const [assignmentsRes, studentsRes] = await Promise.all([
+      const [assignmentsRes, studentsRes, coursesRes] = await Promise.all([
         api.get('/assignments'),
-        api.get('/assignments/students')
+        api.get('/assignments/students'),
+        api.get('/courses')
       ]);
       setAssignments(assignmentsRes.data);
       setStudents(studentsRes.data);
+      setCourses(coursesRes.data);
     } catch (err) {
       console.error(err);
       setError('Не удалось загрузить данные. Проверьте подключение к серверу.');
@@ -130,7 +138,12 @@ export default function TeacherDashboard() {
       const matchesSearch = item.title.toLowerCase().includes(debouncedSearch.toLowerCase());
       const stGroup = studentMap[item.studentId]?.group || 'Без группы';
       const matchesGroup = filterGroup === 'ALL' || stGroup === filterGroup;
-      return matchesStatus && matchesSearch && matchesGroup;
+      const matchesCourse =
+        filterCourse === 'ALL' ||
+        (filterCourse === 'NONE'
+          ? !item.courseId
+          : String(item.courseId) === String(filterCourse));
+      return matchesStatus && matchesSearch && matchesGroup && matchesCourse;
     });
 
     return [...list].sort((a, b) => {
@@ -148,7 +161,7 @@ export default function TeacherDashboard() {
       }
       return new Date(b.createdAt) - new Date(a.createdAt);
     });
-  }, [assignments, filterStatus, filterGroup, debouncedSearch, sortBy, studentMap]);
+  }, [assignments, filterStatus, filterGroup, filterCourse, debouncedSearch, sortBy, studentMap]);
 
   // Экспорт ведомости в CSV (UTF-8 BOM для корректной кириллицы в Excel)
   const handleExportCSV = () => {
@@ -161,6 +174,7 @@ export default function TeacherDashboard() {
 
     const headers = [
       'ID',
+      'Дисциплина',
       'Группа',
       'Студент (Email)',
       'Задание',
@@ -172,6 +186,7 @@ export default function TeacherDashboard() {
 
     const rows = filteredAssignments.map((a) => {
       const st = studentMap[a.studentId];
+      const courseStr = a.course ? a.course.code || a.course.name : 'Без дисциплины';
       const deadlineStr = a.deadline
         ? new Date(a.deadline).toLocaleString('ru-RU')
         : 'Без срока';
@@ -179,6 +194,7 @@ export default function TeacherDashboard() {
 
       return [
         a.id,
+        courseStr,
         st?.group || 'Без группы',
         st?.email || `ID ${a.studentId}`,
         a.title,
@@ -286,6 +302,9 @@ export default function TeacherDashboard() {
       if (newDeadline) {
         formData.append('deadline', new Date(newDeadline).toISOString());
       }
+      if (newCourseId) {
+        formData.append('courseId', newCourseId);
+      }
 
       for (let i = 0; i < attachedFiles.length; i++) {
         formData.append('materials', attachedFiles[i]);
@@ -297,6 +316,7 @@ export default function TeacherDashboard() {
       setNewTitle('');
       setNewDescription('');
       setNewDeadline('');
+      setNewCourseId('');
       setSelectedStudentIds([]);
       setAttachedFiles([]);
       fetchData();
@@ -356,6 +376,14 @@ export default function TeacherDashboard() {
 
         <div className="flex flex-wrap items-center gap-2.5">
           <button
+            onClick={() => setShowCourseModal(true)}
+            className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 font-semibold text-xs shadow-sm transition-all"
+          >
+            <BookOpen className="w-4 h-4 text-emerald-600" />
+            Дисциплины ({courses.length})
+          </button>
+
+          <button
             onClick={handleExportCSV}
             className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 font-semibold text-xs shadow-sm transition-all"
           >
@@ -410,7 +438,7 @@ export default function TeacherDashboard() {
         </div>
       </div>
 
-      {/* Поиск, фильтры по статусам, группам и сортировка */}
+      {/* Поиск, фильтры по статусам, группам, дисциплинам и сортировка */}
       <div className="bg-white border border-slate-200/80 rounded-2xl p-4 mb-6 shadow-sm space-y-3">
         <div className="flex flex-col lg:flex-row gap-3 justify-between items-center">
           <div className="relative w-full lg:w-80">
@@ -425,6 +453,23 @@ export default function TeacherDashboard() {
           </div>
 
           <div className="flex flex-wrap items-center gap-2 w-full lg:w-auto">
+            {courses.length > 0 && (
+              <select
+                value={filterCourse}
+                onChange={(e) => setFilterCourse(e.target.value)}
+                className="px-3 py-2 rounded-xl border border-slate-200 bg-slate-50 text-xs font-semibold text-slate-700 focus:outline-none focus:border-emerald-600"
+              >
+                <option value="ALL">Все дисциплины</option>
+                {courses.map((c) => (
+                  <option key={c.id} value={c.id}>
+                    {c.code ? `${c.code} — ` : ''}
+                    {c.name}
+                  </option>
+                ))}
+                <option value="NONE">Без дисциплины</option>
+              </select>
+            )}
+
             {availableGroups.length > 0 && (
               <select
                 value={filterGroup}
@@ -525,6 +570,15 @@ export default function TeacherDashboard() {
                     )}
                   </div>
 
+                  {assignment.course && (
+                    <div className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-indigo-50 text-indigo-700 border border-indigo-100 text-[11px] font-semibold mb-2">
+                      <BookOpen className="w-3 h-3" />
+                      <span className="truncate">
+                        {assignment.course.code || assignment.course.name}
+                      </span>
+                    </div>
+                  )}
+
                   <h3 className="font-bold text-slate-900 text-base mb-3 group-hover:text-emerald-700 transition-colors">
                     {assignment.title}
                   </h3>
@@ -623,6 +677,25 @@ export default function TeacherDashboard() {
                     className="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs focus:outline-none focus:border-emerald-600"
                   />
                 </div>
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold uppercase tracking-wider text-slate-600 mb-1">
+                  Учебная дисциплина (необязательно)
+                </label>
+                <select
+                  value={newCourseId}
+                  onChange={(e) => setNewCourseId(e.target.value)}
+                  className="w-full px-3.5 py-2 rounded-xl border border-slate-200 bg-white text-sm focus:outline-none focus:border-emerald-600"
+                >
+                  <option value="">Без привязки к дисциплине</option>
+                  {courses.map((c) => (
+                    <option key={c.id} value={c.id}>
+                      {c.code ? `[${c.code}] ` : ''}
+                      {c.name}
+                    </option>
+                  ))}
+                </select>
               </div>
 
               <div>
@@ -785,6 +858,17 @@ export default function TeacherDashboard() {
             </form>
           </div>
         </div>
+      )}
+
+      {/* Модальное окно управления учебными дисциплинами (CRUD) */}
+      {showCourseModal && (
+        <Suspense fallback={null}>
+          <CourseManagerModal
+            courses={courses}
+            onClose={() => setShowCourseModal(false)}
+            onChanged={fetchData}
+          />
+        </Suspense>
       )}
     </div>
   );

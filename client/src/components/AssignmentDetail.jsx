@@ -13,6 +13,8 @@ import {
   Send,
   FileText,
   Calendar,
+  Trash2,
+  BookOpen,
   AlertTriangle,
   RotateCcw,
   ShieldCheck,
@@ -20,6 +22,7 @@ import {
 } from 'lucide-react';
 import api, { API_BASE_URL } from '../api';
 import { formatFileName } from '../utils/format';
+import CommentsSection from './CommentsSection';
 
 export default function AssignmentDetail({
   assignment,
@@ -36,6 +39,23 @@ export default function AssignmentDetail({
   const [feedbackText, setFeedbackText] = useState(assignment.feedback || '');
   const [isGrading, setIsGrading] = useState(false);
   const [isReturning, setIsReturning] = useState(false);
+  const [isDeleting, setIsDeleting] = useState(false);
+
+  const handleDeleteAssignment = async () => {
+    if (!window.confirm(`Удалить задание «${assignment.title}» и все его комментарии?`)) {
+      return;
+    }
+    setIsDeleting(true);
+    try {
+      await api.delete(`/assignments/${assignment.id}`);
+      onBack();
+      await onRefresh();
+    } catch (err) {
+      console.error(err);
+      alert(err.response?.data?.error || 'Ошибка при удалении задания');
+      setIsDeleting(false);
+    }
+  };
 
   const hasGrade = assignment.grade !== null && assignment.grade !== undefined;
   const isOverdueNow =
@@ -163,20 +183,40 @@ export default function AssignmentDetail({
 
   return (
     <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 py-8 animate-fadeIn">
-      <button
-        onClick={onBack}
-        className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-semibold text-slate-600 hover:text-slate-900 bg-white border border-slate-200 hover:border-slate-300 shadow-sm transition-all mb-6"
-      >
-        <ArrowLeft className="w-4 h-4" />
-        Назад ко всем заданиям
-      </button>
+      <div className="flex items-center justify-between gap-3 mb-6">
+        <button
+          onClick={onBack}
+          className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-semibold text-slate-600 hover:text-slate-900 bg-white border border-slate-200 hover:border-slate-300 shadow-sm transition-all"
+        >
+          <ArrowLeft className="w-4 h-4" />
+          Назад ко всем заданиям
+        </button>
+
+        {(userRole === 'moderator' || userRole === 'admin') && (
+          <button
+            type="button"
+            onClick={handleDeleteAssignment}
+            disabled={isDeleting}
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-semibold text-rose-700 bg-rose-50 hover:bg-rose-100 border border-rose-200 transition-all disabled:opacity-50"
+          >
+            <Trash2 className="w-4 h-4" />
+            {isDeleting ? 'Удаление...' : 'Удалить задание'}
+          </button>
+        )}
+      </div>
 
       <div className="bg-white border border-slate-200/80 rounded-2xl p-6 sm:p-8 shadow-sm mb-6">
         <div className="flex flex-wrap items-center justify-between gap-4 pb-6 border-b border-slate-100">
           <div>
             <div className="flex flex-wrap items-center gap-2.5 mb-3">
               {renderStatusBadge(assignment.status)}
-
+              {assignment.course && (
+                <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-indigo-50 text-indigo-700 border border-indigo-200">
+                  <BookOpen className="w-3.5 h-3.5" />
+                  {assignment.course.code ? `${assignment.course.code} — ` : ''}
+                  {assignment.course.name}
+                </span>
+              )}
               {hasGrade ? (
                 <span
                   className={`inline-flex items-center gap-1.5 px-3.5 py-1 rounded-full text-xs font-bold border ${
@@ -214,6 +254,8 @@ export default function AssignmentDetail({
                   Сдано после срока
                 </span>
               )}
+              {/* Комментарии к заданию (CRUD) */}
+              <CommentsSection assignmentId={assignment.id} userRole={userRole} />
             </div>
 
             <h1 className="text-2xl sm:text-3xl font-bold text-slate-900 tracking-tight">

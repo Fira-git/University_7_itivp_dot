@@ -1,6 +1,5 @@
 const { Op } = require('sequelize');
-const Assignment = require('../models/Assignment');
-const User = require('../models/User');
+const { Assignment, User, Course } = require('../models');
 
 const decodeFileName = (name) => {
   if (!name || typeof name !== 'string') return name;
@@ -59,9 +58,10 @@ exports.getStudents = async (req, res) => {
 };
 
 // 2. Получение списка заданий
+// 2. Получение списка заданий
 exports.getAssignments = async (req, res) => {
   try {
-    const { status, search, studentId } = req.query;
+    const { status, search, studentId, courseId } = req.query;
     const whereClause = {};
 
     if (req.user.role === 'user') {
@@ -74,12 +74,17 @@ exports.getAssignments = async (req, res) => {
       whereClause.status = status;
     }
 
+    if (courseId && courseId !== 'ALL') {
+      whereClause.courseId = Number(courseId);
+    }
+
     if (search) {
       whereClause.title = { [Op.iLike || Op.like]: `%${search}%` };
     }
 
     const assignments = await Assignment.findAll({
       where: whereClause,
+      include: [{ model: Course, as: 'course', attributes: ['id', 'name', 'code'] }],
       order: [['createdAt', 'DESC']]
     });
 
@@ -95,7 +100,9 @@ exports.getAssignments = async (req, res) => {
 exports.getAssignmentById = async (req, res) => {
   try {
     const { id } = req.params;
-    const assignment = await Assignment.findByPk(id);
+    const assignment = await Assignment.findByPk(id, {
+      include: [{ model: Course, as: 'course', attributes: ['id', 'name', 'code'] }]
+    });
 
     if (!assignment) {
       return res.status(404).json({ error: 'Задание не найдено' });
@@ -115,7 +122,9 @@ exports.getAssignmentById = async (req, res) => {
 // 4. Создание заданий (с дедлайном и массовой раздачей)
 exports.createAssignment = async (req, res) => {
   try {
-    const { title, description, deadline } = req.body;
+    const { title, description, deadline, courseId } = req.body;
+    const parsedCourseId =
+      courseId && courseId !== 'null' && courseId !== '' ? Number(courseId) : null;
     let { studentIds, studentId } = req.body;
 
     let targetStudents = [];
@@ -154,6 +163,7 @@ exports.createAssignment = async (req, res) => {
       const assignment = await Assignment.create({
         title,
         description,
+        courseId: parsedCourseId,
         status: 'Выдано',
         deadline: parsedDeadline,
         submittedAt: null,
