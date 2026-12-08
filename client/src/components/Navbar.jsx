@@ -1,15 +1,12 @@
 import React, { useState, useEffect } from 'react';
-import { 
-  GraduationCap, 
-  Activity, 
-  Cpu, 
-  AlertTriangle, 
-  LogOut, 
-  CheckCircle2, 
-  XCircle,
-  UserCheck
+import {
+  GraduationCap,
+  Activity,
+  AlertTriangle,
+  LogOut,
+  CheckCircle2
 } from 'lucide-react';
-import api, { API_BASE_URL } from '../api';
+import api from '../api';
 
 export default function Navbar({ user, onLogout }) {
   const [healthStatus, setHealthStatus] = useState('checking');
@@ -48,87 +45,101 @@ export default function Navbar({ user, onLogout }) {
   const triggerSentryError = async () => {
     try {
       await api.get('/test-error');
-    } catch (err) {
+    } catch {
       alert('Тестовое исключение успешно вызвано на бэкенде и отправлено в Sentry!');
     }
   };
 
   return (
-    <header className="sticky top-0 z-40 bg-white/90 backdrop-blur-md border-b border-slate-200">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
-        {/* Бренд */}
-        <div className="flex items-center gap-3">
-          <div className="w-10 h-10 rounded-xl bg-emerald-600 flex items-center justify-center text-white shadow-md shadow-emerald-500/20">
-            <GraduationCap className="w-6 h-6" />
-          </div>
-          <div>
-            <h1 className="text-lg font-bold text-slate-900 tracking-tight leading-none">
-              Campus <span className="text-emerald-600">Emerald</span>
-            </h1>
-            <p className="text-xs text-slate-500">Система сдачи и контроля заданий</p>
-          </div>
-        </div>
-
-        {/* Правая часть: DevOps статус и аккаунт */}
-        <div className="flex items-center gap-4">
-          {/* Индикатор здоровья API */}
-          <button
-            onClick={() => {
-              fetchMetrics();
-              setShowDevOpsModal(true);
-            }}
-            className="flex items-center gap-2 px-3 py-1.5 rounded-full text-xs font-medium border transition-colors bg-slate-50 hover:bg-slate-100 border-slate-200 text-slate-700"
-            title="Открыть мониторинг DevOps"
-          >
-            {healthStatus === 'online' && (
-              <>
-                <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
-                <span className="font-semibold text-emerald-700">API Online</span>
-              </>
-            )}
-            {healthStatus === 'offline' && (
-              <>
-                <span className="w-2 h-2 rounded-full bg-rose-500"></span>
-                <span className="font-semibold text-rose-700">API Offline</span>
-              </>
-            )}
-            {healthStatus === 'checking' && (
-              <span className="text-slate-400">Проверка связи...</span>
-            )}
-          </button>
-
-          {/* Инфо профиля */}
-          {user && (
-            <div className="flex items-center gap-3 pl-2 border-l border-slate-200">
-              <div className="text-right hidden sm:block">
-                <div className="text-xs font-semibold text-slate-800">{user.email}</div>
-                <span className={`inline-block px-2 py-0.5 rounded text-[10px] font-bold uppercase tracking-wider ${
-                  user.role === 'admin' 
-                    ? 'bg-rose-100 text-rose-800' 
-                    : user.role === 'moderator' 
-                    ? 'bg-purple-100 text-purple-800' 
-                    : 'bg-emerald-100 text-emerald-800'
-                }`}>
-                  {user.role === 'moderator' ? 'Преподаватель' : user.role === 'admin' ? 'Администратор' : 'Студент'}
-                </span>
-              </div>
-
-              <button
-                onClick={onLogout}
-                className="p-2 text-slate-400 hover:text-slate-700 hover:bg-slate-100 rounded-lg transition-colors"
-                title="Выйти"
-              >
-                <LogOut className="w-5 h-5" />
-              </button>
+    <>
+      <header className="sticky top-0 z-40 bg-white/90 backdrop-blur-md border-b border-slate-200">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
+          {/* Бренд */}
+          <div className="flex items-center gap-3">
+            <div className="w-10 h-10 rounded-xl bg-emerald-600 flex items-center justify-center text-white shadow-md shadow-emerald-500/20">
+              <GraduationCap className="w-6 h-6" />
             </div>
-          )}
-        </div>
-      </div>
+            <div>
+              <h1 className="text-lg font-bold text-slate-900 tracking-tight leading-none">
+                Campus <span className="text-emerald-600">Emerald</span>
+              </h1>
+              <p className="text-xs text-slate-500">Система сдачи и контроля заданий</p>
+            </div>
+          </div>
 
-      {/* Модальное окно DevOps мониторинга */}
+          {/* Правая часть: DevOps статус и аккаунт */}
+          <div className="flex items-center gap-4">
+            {/* Индикатор здоровья API */}
+            <button
+              onClick={() => {
+                fetchMetrics();
+                setShowDevOpsModal(true);
+              }}
+              className="flex items-center gap-2 px-3 py-1.5 rounded-full text-xs font-medium border transition-colors bg-slate-50 hover:bg-slate-100 border-slate-200 text-slate-700"
+              title="Открыть мониторинг DevOps"
+            >
+              {healthStatus === 'online' && (
+                <>
+                  <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
+                  <span className="font-semibold text-emerald-700">API Online</span>
+                </>
+              )}
+              {healthStatus === 'offline' && (
+                <>
+                  <span className="w-2 h-2 rounded-full bg-rose-500"></span>
+                  <span className="font-semibold text-rose-700">API Offline</span>
+                </>
+              )}
+              {healthStatus === 'checking' && (
+                <span className="text-slate-400">Проверка связи...</span>
+              )}
+            </button>
+
+            {/* Инфо профиля */}
+            {user && (
+              <div className="flex items-center gap-3 pl-2 border-l border-slate-200">
+                <div className="text-right hidden sm:block">
+                  <div className="text-xs font-semibold text-slate-800">{user.email}</div>
+                  <span
+                    className={`inline-block px-2 py-0.5 rounded text-[10px] font-bold uppercase tracking-wider ${
+                      user.role === 'admin'
+                        ? 'bg-rose-100 text-rose-800'
+                        : user.role === 'moderator'
+                        ? 'bg-purple-100 text-purple-800'
+                        : 'bg-emerald-100 text-emerald-800'
+                    }`}
+                  >
+                    {user.role === 'moderator'
+                      ? 'Преподаватель'
+                      : user.role === 'admin'
+                      ? 'Администратор'
+                      : 'Студент'}
+                  </span>
+                </div>
+
+                <button
+                  onClick={onLogout}
+                  className="p-2 text-slate-400 hover:text-slate-700 hover:bg-slate-100 rounded-lg transition-colors"
+                  title="Выйти"
+                >
+                  <LogOut className="w-5 h-5" />
+                </button>
+              </div>
+            )}
+          </div>
+        </div>
+      </header>
+
+      {/* Модальное окно DevOps мониторинга (вынесено за пределы <header>) */}
       {showDevOpsModal && (
-        <div className="fixed inset-0 z-50 bg-slate-900/40 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="bg-white rounded-2xl max-w-md w-full p-6 shadow-xl border border-slate-200">
+        <div
+          onClick={() => setShowDevOpsModal(false)}
+          className="fixed inset-0 z-50 bg-slate-900/40 backdrop-blur-sm flex items-center justify-center p-4"
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="bg-white rounded-2xl max-w-md w-full p-6 shadow-xl border border-slate-200 max-h-[90vh] overflow-y-auto"
+          >
             <div className="flex items-center justify-between pb-4 border-b border-slate-100">
               <div className="flex items-center gap-2">
                 <Activity className="w-5 h-5 text-emerald-600" />
@@ -199,6 +210,6 @@ export default function Navbar({ user, onLogout }) {
           </div>
         </div>
       )}
-    </header>
+    </>
   );
 }

@@ -1,395 +1,508 @@
 {
   "info": {
     "_postman_id": "e3786553-40b4-4384-a423-e0c63498b76f",
-    "name": "ITIVP_collection",
-    "description": "### Welcome to Postman! This is your first collection. \n\nCollections are your starting point for building and testing APIs. You can use this one to:\n\n• Group related requests\n• Test your API in real-world scenarios\n• Document and share your requests\n\nUpdate the name and overview whenever you’re ready to make it yours.\n\n[Learn more about Postman Collections.](https://learning.postman.com/docs/collections/collections-overview/)",
-    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
-    "_exporter_id": "57900218",
-    "_collection_link": "https://go.postman.co/collection/57900218-e3786553-40b4-4384-a423-e0c63498b76f?source=collection_link"
+    "name": "Campus Emerald — Coursework API Tests",
+    "description": "Автоматизированное тестирование REST API: Health, Auth/RBAC, Courses CRUD, Assignments CRUD, Comments CRUD.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
+  "variable": [
+    { "key": "baseUrl", "value": "https://university-7-itivp-dot.onrender.com" },
+    { "key": "teacherToken", "value": "" },
+    { "key": "studentToken", "value": "" },
+    { "key": "studentId", "value": "" },
+    { "key": "courseId", "value": "" },
+    { "key": "assignmentId", "value": "" },
+    { "key": "commentId", "value": "" }
+  ],
   "item": [
     {
-      "name": "Register (Bad Password)",
-      "request": {
-        "method": "POST",
-        "header": [],
-        "body": {
-          "mode": "raw",
-          "raw": "{\r\n  \"email\": \"test@student.com\",\r\n  \"password\": \"123\",\r\n  \"role\": \"user\"\r\n}",
-          "options": {
-            "raw": {
-              "language": "json"
-            }
+      "name": "01. Health Check (GET /health)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Статус 200 OK', () => pm.response.to.have.status(200));",
+              "const data = pm.response.json();",
+              "pm.test('API и БД доступны', () => {",
+              "  pm.expect(data.status).to.eql('OK');",
+              "  pm.expect(data.database).to.eql('connected');",
+              "});"
+            ]
           }
-        },
-        "url": {
-          "raw": "http://localhost:3000/auth/register",
-          "protocol": "http",
-          "host": [
-            "localhost"
-          ],
-          "port": "3000",
-          "path": [
-            "auth",
-            "register"
-          ]
         }
-      },
-      "response": []
-    },
-    {
-      "name": "Register (Success)",
-      "request": {
-        "method": "POST",
-        "header": [],
-        "body": {
-          "mode": "raw",
-          "raw": "{\r\n  \"email\": \"test@student.com\",\r\n  \"password\": \"SuperPassword123!\",\r\n  \"role\": \"user\"\r\n}",
-          "options": {
-            "raw": {
-              "language": "json"
-            }
-          }
-        },
-        "url": {
-          "raw": "http://localhost:3000/auth/register",
-          "protocol": "http",
-          "host": [
-            "localhost"
-          ],
-          "port": "3000",
-          "path": [
-            "auth",
-            "register"
-          ]
-        }
-      },
-      "response": []
-    },
-    {
-      "name": "Login (Success)",
-      "request": {
-        "method": "POST",
-        "header": [],
-        "body": {
-          "mode": "raw",
-          "raw": "{\r\n  \"email\": \"test@student.com\",\r\n  \"password\": \"SuperPassword123!\"\r\n}",
-          "options": {
-            "raw": {
-              "language": "json"
-            }
-          }
-        },
-        "url": {
-          "raw": "http://localhost:3000/auth/login",
-          "protocol": "http",
-          "host": [
-            "localhost"
-          ],
-          "port": "3000",
-          "path": [
-            "auth",
-            "login"
-          ]
-        }
-      },
-      "response": []
-    },
-    {
-      "name": "Login (Bruteforce Test)",
-      "request": {
-        "method": "POST",
-        "header": [],
-        "body": {
-          "mode": "raw",
-          "raw": "{\r\n  \"email\": \"test@student.com\",\r\n  \"password\": \"WrongPassword123!\"\r\n}",
-          "options": {
-            "raw": {
-              "language": "json"
-            }
-          }
-        },
-        "url": {
-          "raw": "http://localhost:3000/auth/login",
-          "protocol": "http",
-          "host": [
-            "localhost"
-          ],
-          "port": "3000",
-          "path": [
-            "auth",
-            "login"
-          ]
-        }
-      },
-      "response": []
-    },
-    {
-      "name": "Get Me (No Token)",
+      ],
       "request": {
         "method": "GET",
         "header": [],
-        "url": {
-          "raw": ""
-        }
-      },
-      "response": []
+        "url": "{{baseUrl}}/health"
+      }
     },
     {
-      "name": "Get Me (With Token)",
+      "name": "02. Auth: Доступ без токена (401)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Возвращён статус 401 Unauthorized', () => pm.response.to.have.status(401));"
+            ]
+          }
+        }
+      ],
       "request": {
-        "auth": {
-          "type": "bearer",
-          "bearer": [
-            {
-              "key": "token",
-              "value": "",
-              "type": "string"
-            }
-          ]
-        },
         "method": "GET",
         "header": [],
-        "url": {
-          "raw": "http://localhost:3000/auth/me",
-          "protocol": "http",
-          "host": [
-            "localhost"
-          ],
-          "port": "3000",
-          "path": [
-            "auth",
-            "me"
-          ]
-        }
-      },
-      "response": []
+        "url": "{{baseUrl}}/auth/me"
+      }
     },
     {
-      "name": "Delete Assignment (Role Guard Test)",
-      "request": {
-        "auth": {
-          "type": "bearer",
-          "bearer": [
-            {
-              "key": "token",
-              "value": "",
-              "type": "string"
-            }
-          ]
-        },
-        "method": "DELETE",
-        "header": [],
-        "url": {
-          "raw": "http://localhost:3000/assignments/1",
-          "protocol": "http",
-          "host": [
-            "localhost"
-          ],
-          "port": "3000",
-          "path": [
-            "assignments",
-            "1"
-          ]
+      "name": "03. Auth: Вход преподавателя (POST /auth/login)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Статус 200 и получен JWT преподавателя', () => {",
+              "  pm.response.to.have.status(200);",
+              "  const data = pm.response.json();",
+              "  pm.expect(data.token).to.be.a('string').and.not.empty;",
+              "  pm.collectionVariables.set('teacherToken', data.token);",
+              "});"
+            ]
+          }
         }
-      },
-      "response": []
-    },
-    {
-      "name": "login token(success)",
+      ],
       "request": {
         "method": "POST",
-        "header": [],
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
         "body": {
           "mode": "raw",
-          "raw": "{\r\n  \"email\": \"teacher@example.com\",\r\n  \"password\": \"Password123!\"\r\n}",
-          "options": {
-            "raw": {
-              "language": "json"
-            }
+          "raw": "{\n  \"email\": \"MaksTeacher@gmail.com\",\n  \"password\": \"General@1\"\n}"
+        },
+        "url": "{{baseUrl}}/auth/login"
+      }
+    },
+    {
+      "name": "04. Auth: Вход студента (POST /auth/login)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Статус 200 и получен JWT студента', () => {",
+              "  pm.response.to.have.status(200);",
+              "  const data = pm.response.json();",
+              "  pm.expect(data.token).to.be.a('string').and.not.empty;",
+              "  pm.collectionVariables.set('studentToken', data.token);",
+              "});"
+            ]
           }
-        },
-        "url": {
-          "raw": "http://localhost:3000/auth/login",
-          "protocol": "http",
-          "host": [
-            "localhost"
-          ],
-          "port": "3000",
-          "path": [
-            "auth",
-            "login"
-          ]
         }
-      },
-      "response": []
-    },
-    {
-      "name": "Unothorized (no token)",
+      ],
       "request": {
-        "method": "GET",
-        "header": [],
-        "url": {
-          "raw": "http://localhost:3000/assignments",
-          "protocol": "http",
-          "host": [
-            "localhost"
-          ],
-          "port": "3000",
-          "path": [
-            "assignments"
-          ]
-        }
-      },
-      "response": []
-    },
-    {
-      "name": "Post lr (Succes through token)",
-      "request": {
-        "auth": {
-          "type": "bearer",
-          "bearer": [
-            {
-              "key": "token",
-              "value": "{{json_web_token_0hjf}}",
-              "type": "string"
-            }
-          ]
-        },
         "method": "POST",
-        "header": [],
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
         "body": {
           "mode": "raw",
-          "raw": "{\r\n  \"title\": \"Лабораторная работа №1\",\r\n  \"description\": \"Разработка REST API на Node.js\",\r\n  \"studentId\": 1\r\n}",
-          "options": {
-            "raw": {
-              "language": "json"
-            }
+          "raw": "{\n  \"email\": \"MaksStudentik@gmail.com\",\n  \"password\": \"General@1\"\n}"
+        },
+        "url": "{{baseUrl}}/auth/login"
+      }
+    },
+    {
+      "name": "05. Auth: Профиль студента (GET /auth/me)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Статус 200 и роль user', () => {",
+              "  pm.response.to.have.status(200);",
+              "  const data = pm.response.json();",
+              "  pm.expect(data.role).to.eql('user');",
+              "  pm.expect(data).to.not.have.property('passwordHash');",
+              "  pm.collectionVariables.set('studentId', data.id);",
+              "});"
+            ]
           }
-        },
-        "url": {
-          "raw": "http://localhost:3000/assignments",
-          "protocol": "http",
-          "host": [
-            "localhost"
-          ],
-          "port": "3000",
-          "path": [
-            "assignments"
-          ]
         }
-      },
-      "response": []
-    },
-    {
-      "name": "Token getting (success)",
+      ],
       "request": {
-        "auth": {
-          "type": "bearer",
-          "bearer": [
-            {
-              "key": "token",
-              "value": "{{json_web_token_0hjf}}",
-              "type": "string"
-            }
-          ]
-        },
         "method": "GET",
-        "header": [],
-        "url": {
-          "raw": "http://localhost:3000/assignments?status=Выдано&search=Лаб",
-          "protocol": "http",
-          "host": [
-            "localhost"
-          ],
-          "port": "3000",
-          "path": [
-            "assignments"
-          ],
-          "query": [
-            {
-              "key": "status",
-              "value": "Выдано"
-            },
-            {
-              "key": "search",
-              "value": "Лаб"
-            }
-          ]
-        }
-      },
-      "response": []
+        "header": [{ "key": "Authorization", "value": "Bearer {{studentToken}}" }],
+        "url": "{{baseUrl}}/auth/me"
+      }
     },
     {
-      "name": "Mark (success)",
+      "name": "06. Courses [RBAC]: Студент не может создать дисциплину (403)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Доступ запрещён — статус 403', () => pm.response.to.have.status(403));"
+            ]
+          }
+        }
+      ],
       "request": {
-        "auth": {
-          "type": "bearer",
-          "bearer": [
-            {
-              "key": "token",
-              "value": "{{json_web_token_0hjf}}",
-              "type": "string"
-            }
-          ]
+        "method": "POST",
+        "header": [
+          { "key": "Authorization", "value": "Bearer {{studentToken}}" },
+          { "key": "Content-Type", "value": "application/json" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"name\": \"Запрещённая дисциплина\",\n  \"code\": \"ERR\"\n}"
         },
+        "url": "{{baseUrl}}/courses"
+      }
+    },
+    {
+      "name": "07. Courses [CREATE]: Создание дисциплины (POST /courses)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Дисциплина создана (201)', () => {",
+              "  pm.response.to.have.status(201);",
+              "  const data = pm.response.json();",
+              "  pm.expect(data.id).to.be.a('number');",
+              "  pm.expect(data.code).to.eql('TEST-API');",
+              "  pm.collectionVariables.set('courseId', data.id);",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Authorization", "value": "Bearer {{teacherToken}}" },
+          { "key": "Content-Type", "value": "application/json" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"name\": \"Автотест: Веб-программирование\",\n  \"code\": \"TEST-API\",\n  \"description\": \"Временная запись для проверки CRUD\"\n}"
+        },
+        "url": "{{baseUrl}}/courses"
+      }
+    },
+    {
+      "name": "08. Courses [READ]: Список дисциплин (GET /courses)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Статус 200 и созданная дисциплина в списке', () => {",
+              "  pm.response.to.have.status(200);",
+              "  const list = pm.response.json();",
+              "  const id = Number(pm.collectionVariables.get('courseId'));",
+              "  pm.expect(list.some(c => c.id === id)).to.be.true;",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [{ "key": "Authorization", "value": "Bearer {{teacherToken}}" }],
+        "url": "{{baseUrl}}/courses"
+      }
+    },
+    {
+      "name": "09. Courses [UPDATE]: Редактирование дисциплины (PUT /courses/:id)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Дисциплина обновлена (200)', () => {",
+              "  pm.response.to.have.status(200);",
+              "  const data = pm.response.json();",
+              "  pm.expect(data.name).to.eql('Автотест: Веб-программирование (ред.)');",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
         "method": "PUT",
-        "header": [],
+        "header": [
+          { "key": "Authorization", "value": "Bearer {{teacherToken}}" },
+          { "key": "Content-Type", "value": "application/json" }
+        ],
         "body": {
           "mode": "raw",
-          "raw": "{\r\n  \"status\": \"Сдано\",\r\n  \"grade\": 95\r\n}",
-          "options": {
-            "raw": {
-              "language": "json"
+          "raw": "{\n  \"name\": \"Автотест: Веб-программирование (ред.)\",\n  \"code\": \"TEST-API\",\n  \"description\": \"Обновлённое описание дисциплины\"\n}"
+        },
+        "url": "{{baseUrl}}/courses/{{courseId}}"
+      }
+    },
+    {
+      "name": "10. Assignments [CREATE]: Выдача задания с дисциплиной (POST /assignments)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Задание создано (201)', () => {",
+              "  pm.response.to.have.status(201);",
+              "  const data = pm.response.json();",
+              "  pm.expect(data.id).to.be.a('number');",
+              "  pm.expect(data.status).to.eql('Выдано');",
+              "  pm.collectionVariables.set('assignmentId', data.id);",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Authorization", "value": "Bearer {{teacherToken}}" },
+          { "key": "Content-Type", "value": "application/json" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"title\": \"Автотест: Лабораторная работа\",\n  \"description\": \"# Условие\\nПроверка связей Assignment -> Course\",\n  \"studentId\": {{studentId}},\n  \"courseId\": {{courseId}}\n}"
+        },
+        "url": "{{baseUrl}}/assignments"
+      }
+    },
+    {
+      "name": "11. Assignments [READ]: Просмотр карточки студентом (GET /assignments/:id)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Студент видит задание и привязанную дисциплину (200)', () => {",
+              "  pm.response.to.have.status(200);",
+              "  const data = pm.response.json();",
+              "  pm.expect(data.id).to.eql(Number(pm.collectionVariables.get('assignmentId')));",
+              "  pm.expect(data.course.id).to.eql(Number(pm.collectionVariables.get('courseId')));",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [{ "key": "Authorization", "value": "Bearer {{studentToken}}" }],
+        "url": "{{baseUrl}}/assignments/{{assignmentId}}"
+      }
+    },
+    {
+      "name": "12. Assignments [UPDATE]: Выставление оценки преподавателем (PUT /assignments/:id)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Оценка выставлена и статус Оценено (200)', () => {",
+              "  pm.response.to.have.status(200);",
+              "  const data = pm.response.json();",
+              "  pm.expect(data.grade).to.eql(95);",
+              "  pm.expect(data.status).to.eql('Оценено');",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "PUT",
+        "header": [
+          { "key": "Authorization", "value": "Bearer {{teacherToken}}" },
+          { "key": "Content-Type", "value": "application/json" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"grade\": 95,\n  \"feedback\": \"Отличная работа (проверено автотестом)\"\n}"
+        },
+        "url": "{{baseUrl}}/assignments/{{assignmentId}}"
+      }
+    },
+    {
+      "name": "13. Comments [CREATE]: Добавление комментария студентом (POST /comments)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Комментарий добавлен (201)', () => {",
+              "  pm.response.to.have.status(201);",
+              "  const data = pm.response.json();",
+              "  pm.expect(data.id).to.be.a('number');",
+              "  pm.collectionVariables.set('commentId', data.id);",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Authorization", "value": "Bearer {{studentToken}}" },
+          { "key": "Content-Type", "value": "application/json" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"assignmentId\": {{assignmentId}},\n  \"content\": \"Уточняющий вопрос студента по заданию\"\n}"
+        },
+        "url": "{{baseUrl}}/comments"
+      }
+    },
+    {
+      "name": "14. Comments [READ]: Лента комментариев задания (GET /comments/assignment/:id)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Комментарий присутствует в списке (200)', () => {",
+              "  pm.response.to.have.status(200);",
+              "  const list = pm.response.json();",
+              "  const id = Number(pm.collectionVariables.get('commentId'));",
+              "  pm.expect(list.some(c => c.id === id)).to.be.true;",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [{ "key": "Authorization", "value": "Bearer {{teacherToken}}" }],
+        "url": "{{baseUrl}}/comments/assignment/{{assignmentId}}"
+      }
+    },
+    {
+      "name": "15. Comments [UPDATE]: Редактирование комментария автором (PUT /comments/:id)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Комментарий отредактирован (200)', () => {",
+              "  pm.response.to.have.status(200);",
+              "  const data = pm.response.json();",
+              "  pm.expect(data.content).to.include('отредактировано');",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "PUT",
+        "header": [
+          { "key": "Authorization", "value": "Bearer {{studentToken}}" },
+          { "key": "Content-Type", "value": "application/json" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"content\": \"Уточняющий вопрос студента (отредактировано)\"\n}"
+        },
+        "url": "{{baseUrl}}/comments/{{commentId}}"
+      }
+    },
+    {
+      "name": "16. Comments [DELETE]: Удаление комментария (DELETE /comments/:id)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Комментарий удалён (200)', () => pm.response.to.have.status(200));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "DELETE",
+        "header": [{ "key": "Authorization", "value": "Bearer {{teacherToken}}" }],
+        "url": "{{baseUrl}}/comments/{{commentId}}"
+      }
+    },
+    {
+      "name": "17. Cleanup [RBAC + DELETE]: Удаление задания и дисциплины",
+      "item": [
+        {
+          "name": "17a. Assignments [RBAC]: Студент не может удалить задание (403)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Студенту запрещено удалять задание (403)', () => pm.response.to.have.status(403));"
+                ]
+              }
             }
+          ],
+          "request": {
+            "method": "DELETE",
+            "header": [{ "key": "Authorization", "value": "Bearer {{studentToken}}" }],
+            "url": "{{baseUrl}}/assignments/{{assignmentId}}"
           }
         },
-        "url": {
-          "raw": "http://localhost:3000/assignments/1",
-          "protocol": "http",
-          "host": [
-            "localhost"
+        {
+          "name": "17b. Assignments [DELETE]: Удаление задания преподавателем",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Задание удалено (200)', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
           ],
-          "port": "3000",
-          "path": [
-            "assignments",
-            "1"
-          ]
+          "request": {
+            "method": "DELETE",
+            "header": [{ "key": "Authorization", "value": "Bearer {{teacherToken}}" }],
+            "url": "{{baseUrl}}/assignments/{{assignmentId}}"
+          }
+        },
+        {
+          "name": "17c. Courses [DELETE]: Удаление тестовой дисциплины",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Дисциплина удалена (200)', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "DELETE",
+            "header": [{ "key": "Authorization", "value": "Bearer {{teacherToken}}" }],
+            "url": "{{baseUrl}}/courses/{{courseId}}"
+          }
         }
-      },
-      "response": []
-    },
-    {
-      "name": "error correcting (error)",
-      "request": {
-        "method": "GET",
-        "header": [],
-        "url": {
-          "raw": ""
-        }
-      },
-      "response": []
-    },
-    {
-      "name": "New Request",
-      "request": {
-        "method": "GET",
-        "header": [],
-        "url": {
-          "raw": ""
-        }
-      },
-      "response": []
-    }
-  ],
-  "variable": [
-    {
-      "key": "json_web_token_0l3u",
-      "secret": true
-    },
-    {
-      "key": "json_web_token_0hjf",
-      "secret": true
+      ]
     }
   ]
 }

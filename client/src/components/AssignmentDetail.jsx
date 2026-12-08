@@ -254,8 +254,6 @@ export default function AssignmentDetail({
                   Сдано после срока
                 </span>
               )}
-              {/* Комментарии к заданию (CRUD) */}
-              <CommentsSection assignmentId={assignment.id} userRole={userRole} />
             </div>
 
             <h1 className="text-2xl sm:text-3xl font-bold text-slate-900 tracking-tight">
@@ -567,6 +565,9 @@ export default function AssignmentDetail({
           </form>
         </div>
       )}
+
+      {/* Комментарии к заданию (CRUD) */}
+      <CommentsSection assignmentId={assignment.id} userRole={userRole} />
     </div>
   );
 }
