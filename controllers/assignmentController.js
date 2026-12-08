@@ -1,5 +1,7 @@
+const fs = require('fs');
 const { Op } = require('sequelize');
 const { Assignment, User, Course } = require('../models');
+const FileBlob = require('../models/FileBlob');
 
 const decodeFileName = (name) => {
   if (!name || typeof name !== 'string') return name;
@@ -22,6 +24,21 @@ const decodeFileName = (name) => {
   }
 
   return name;
+};
+
+// Сохранение копии загруженных файлов в PostgreSQL (защита от очистки диска Render)
+const persistUploadedFiles = async (files) => {
+  if (!files || !Array.isArray(files) || files.length === 0) return;
+
+  for (const file of files) {
+    const buffer = await fs.promises.readFile(file.path);
+    await FileBlob.create({
+      filename: file.filename,
+      originalName: decodeFileName(file.originalname),
+      mimeType: file.mimetype || 'application/octet-stream',
+      data: buffer
+    });
+  }
 };
 
 const normalizeFileList = (files) => {
@@ -48,7 +65,10 @@ exports.getStudents = async (req, res) => {
     const students = await User.findAll({
       where: { role: 'user' },
       attributes: ['id', 'email', 'group'],
-      order: [['group', 'ASC'], ['email', 'ASC']]
+      order: [
+        ['group', 'ASC'],
+        ['email', 'ASC']
+      ]
     });
     return res.status(200).json(students);
   } catch (error) {
@@ -57,7 +77,6 @@ exports.getStudents = async (req, res) => {
   }
 };
 
-// 2. Получение списка заданий
 // 2. Получение списка заданий
 exports.getAssignments = async (req, res) => {
   try {
@@ -151,6 +170,8 @@ exports.createAssignment = async (req, res) => {
       return res.status(400).json({ error: 'Некорректный формат даты дедлайна' });
     }
 
+    await persistUploadedFiles(req.files);
+
     const materials = req.files
       ? req.files.map((file) => ({
           name: decodeFileName(file.originalname),
@@ -178,9 +199,9 @@ exports.createAssignment = async (req, res) => {
       createdAssignments.push(formatAssignment(assignment));
     }
 
-    return res.status(201).json(
-      createdAssignments.length === 1 ? createdAssignments[0] : createdAssignments
-    );
+    return res
+      .status(201)
+      .json(createdAssignments.length === 1 ? createdAssignments[0] : createdAssignments);
   } catch (error) {
     console.error('Ошибка создания задания:', error);
     return res.status(500).json({ error: 'Ошибка сервера при создании задания' });
@@ -209,6 +230,8 @@ exports.submitSolution = async (req, res) => {
       return res.status(400).json({ error: 'Прикрепите хотя бы один файл решения' });
     }
 
+    await persistUploadedFiles(req.files);
+
     const now = new Date();
     const newSubmissions = req.files.map((file) => ({
       name: decodeFileName(file.originalname),
@@ -220,7 +243,6 @@ exports.submitSolution = async (req, res) => {
     assignment.submissions = [...currentSubmissions, ...newSubmissions];
     assignment.submittedAt = now;
 
-    // Фиксируем опоздание, если дедлайн задан и превышен
     if (assignment.deadline && now > new Date(assignment.deadline)) {
       assignment.isLate = true;
     }
@@ -235,7 +257,7 @@ exports.submitSolution = async (req, res) => {
   }
 };
 
-// 6. Оценивание или возврат на доработку (без права менять условия задним числом)
+// 6. Оценивание или возврат на доработку
 exports.updateAssignment = async (req, res) => {
   try {
     const { id } = req.params;
@@ -250,7 +272,6 @@ exports.updateAssignment = async (req, res) => {
       assignment.feedback = feedback;
     }
 
-    // Сценарий 1: возврат работы на доработку
     if (status === 'На доработке') {
       assignment.status = 'На доработке';
       assignment.grade = null;
@@ -258,7 +279,6 @@ exports.updateAssignment = async (req, res) => {
       return res.status(200).json(formatAssignment(assignment));
     }
 
-    // Сценарий 2: выставление итоговой оценки
     if (grade !== undefined && grade !== null && grade !== '') {
       const numGrade = Number(grade);
       assignment.grade = Math.min(100, Math.max(0, numGrade));
@@ -275,7 +295,7 @@ exports.updateAssignment = async (req, res) => {
   }
 };
 
-// 7. Удаление задания (только администратор)
+// 7. Удаление задания
 exports.deleteAssignment = async (req, res) => {
   try {
     const { id } = req.params;
